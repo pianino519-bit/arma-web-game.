@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ARMA WEB GAME</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111;color:#fff;font-family:Arial,sans-serif;touch-action:none}canvas{display:block}#hud{position:fixed;top:12px;left:12px;z-index:3;padding:10px 12px;background:#101713bb;border:1px solid #71806a66;border-radius:8px;font-size:12px;letter-spacing:1px}#hint{position:fixed;top:68px;left:12px;z-index:3;color:#d4d8cf;font-size:12px;text-shadow:0 1px 3px #000}.stick{position:fixed;z-index:4;bottom:28px;left:24px;width:124px;height:124px;border-radius:50%;background:#ffffff18;border:2px solid #ffffff55;touch-action:none}.knob{position:absolute;width:52px;height:52px;border-radius:50%;background:#d9dfd0aa;border:2px solid #fff9;left:34px;top:34px}.run{position:fixed;z-index:4;right:24px;bottom:40px;width:88px;height:64px;border:1px solid #ffffff88;border-radius:12px;background:#29372cdd;color:white;font-weight:bold;touch-action:none}.cross{position:fixed;z-index:2;left:50%;top:50%;width:14px;height:14px;transform:translate(-50%,-50%);opacity:.75}.cross:before,.cross:after{content:"";position:absolute;background:#fff}.cross:before{width:14px;height:1px;top:6px}.cross:after{height:14px;width:1px;left:6px}
+</style>
+</head>
+<body>
+<div id="hud">ARMA WEB GAME<br><span style="color:#b9c9ad">ПРОТОТИП 0.1 · ПОЛИГОН</span></div>
+<div id="hint">Левый джойстик — движение · Свайп справа — обзор</div>
+<div class="cross"></div>
+<div class="stick" id="stick"><div class="knob" id="knob"></div></div>
+<button class="run" id="run">БЕГ</button>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9aa49a);scene.fog=new THREE.Fog(0x9aa49a,35,150);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,250);camera.position.set(0,1.7,12);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xcbd6dc,0x535344,2));
+const sun=new THREE.DirectionalLight(0xffedcf,2.1);sun.position.set(-35,55,25);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(220,220),mat(0x68715d));ground.rotation.x=-Math.PI/2;ground.position.y=-.06;ground.receiveShadow=true;scene.add(ground);
+function box(x,y,z,w,h,d,color){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x,y+h/2,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
+function tree(x,z){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.22,2,7),mat(0x514333));trunk.position.set(x,1,z);trunk.castShadow=true;scene.add(trunk);const crown=new THREE.Mesh(new THREE.ConeGeometry(1.25,3.8,7),mat(0x354b35));crown.position.set(x,3.5,z);crown.castShadow=true;scene.add(crown)}
+// gravel road and terrain strips
+const road=new THREE.Mesh(new THREE.PlaneGeometry(9,150),mat(0x77766b));road.rotation.x=-Math.PI/2;road.position.set(0,.005,-28);scene.add(road);
+for(let z=-90;z<40;z+=9){for(let x of [-18,18]){box(x,.0,z,9,3.2,10,0x77796f);box(x,3.2,z,9,.25,10,0x56594f)}}
+for(let i=0;i<42;i++){let x=(Math.random()-.5)*70,z=-80+Math.random()*110;if(Math.abs(x)>8)tree(x,z)}
+// training buildings
+box(-13,0,-12,8,4,8,0x77786e);box(-13,4,-12,8,.35,8,0x484d47);
+box(14,0,-27,10,5,8,0x777b72);box(14,5,-27,10,.35,8,0x4a514b);
+box(-22,0,-38,12,3.5,9,0x8a897d);box(-22,3.5,-38,12,.3,9,0x4b514a);
+for(let i=0;i<30;i++){const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.15+Math.random()*.25,0),mat(0x77796d));rock.position.set((Math.random()-.5)*18,.05,-70+Math.random()*100);rock.rotation.set(Math.random(),Math.random(),Math.random());scene.add(rock)}
+let yaw=0,pitch=0,moveX=0,moveY=0,running=false;const keys={};
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let lookId=null,lastX=0,lastY=0;
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.clientX>innerWidth*.38){lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)}});
+renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId===lookId){yaw-=(e.clientX-lastX)*.004;pitch-=(e.clientY-lastY)*.003;pitch=Math.max(-1.25,Math.min(1.25,pitch));lastX=e.clientX;lastY=e.clientY}});
+renderer.domElement.addEventListener('pointerup',e=>{if(e.pointerId===lookId)lookId=null});
+const stick=document.getElementById('stick'),knob=document.getElementById('knob');let stickId=null;
+stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);updateStick(e)});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)updateStick(e)});
+function updateStick(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy),k=Math.min(1,len/43);moveX=dx/(len||1)*k;moveY=dy/(len||1)*k;knob.style.transform=`translate(${moveX*38}px,${moveY*38}px)`}
+function resetStick(){stickId=null;moveX=moveY=0;knob.style.transform=''}
+stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
+const runBtn=document.getElementById('run');runBtn.addEventListener('pointerdown',()=>running=true);runBtn.addEventListener('pointerup',()=>running=false);runBtn.addEventListener('pointercancel',()=>running=false);
+function animate(){requestAnimationFrame(animate);const f=(keys.w||keys.arrowup?-1:0)+(keys.s||keys.arrowdown?1:0)-moveY;const side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+moveX;const speed=running||keys.shift?0.15:0.075;camera.position.x+= (Math.cos(yaw)*side+Math.sin(yaw)*f)*speed;camera.position.z+=(-Math.sin(yaw)*side+Math.cos(yaw)*f)*speed;camera.position.x=Math.max(-95,Math.min(95,camera.position.x));camera.position.z=Math.max(-100,Math.min(45,camera.position.z));camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;renderer.render(scene,camera)}
+animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
